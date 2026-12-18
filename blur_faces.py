@@ -8,6 +8,7 @@
 """
 
 import argparse
+import os
 import queue
 import re
 import shutil
@@ -31,6 +32,22 @@ try:
         cv2.ocl.setUseOpenCL(False)
 except Exception:
     pass
+
+# 關閉 ONNX Runtime 內建的遙測。Microsoft 官方發行版預設開啟：macOS / Linux 版會以 1DS SDK 經 HTTPS
+# 把追蹤事件送到 Microsoft，Windows 版走系統的 ETW。本工具標榜全程離線，一律關掉。
+# 這個環境變數必須在 onnxruntime 載入之前設好，所以放在模組最上層。
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
+
+
+def _import_ort():
+    """載入 onnxruntime 並關掉遙測事件（環境變數管 1DS 上傳，這個 API 管 Windows ETW 的非必要事件）。"""
+    import onnxruntime as ort
+
+    try:
+        ort.disable_telemetry_events()
+    except Exception:  # noqa: BLE001 — 自行編譯或很舊的版本可能沒有這個 API，不影響推論
+        pass
+    return ort
 
 
 def process_rss_mb() -> float | None:
@@ -220,7 +237,7 @@ def create_session(model_path: Path, device: str, input_shape: tuple[int, ...], 
     （CoreML 的不相容要到第一次推論才會爆）。全部失敗時 auto 退回 CPU，gpu 直接報錯。
     log(str) 會收到每個 provider 的嘗試結果，方便事後判斷為什麼沒用到 GPU。
     """
-    import onnxruntime as ort
+    ort = _import_ort()
 
     log = log or (lambda *_: None)
     label = f"{model_path.name}@{input_shape[-1]}"
@@ -274,7 +291,7 @@ def runtime_info() -> str:
     import platform
 
     try:
-        import onnxruntime as ort
+        ort = _import_ort()
 
         ort_info = f"onnxruntime {ort.__version__}（{', '.join(ort.get_available_providers())}）"
     except Exception as e:  # noqa: BLE001

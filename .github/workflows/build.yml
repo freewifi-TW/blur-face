@@ -137,7 +137,8 @@ jobs:
           EOF
 
       # --noupx：明確關掉 UPX 壓縮，被壓縮過的 exe 更容易被防毒誤判
-      - run: pyinstaller --noconfirm --windowed --noupx --name BlurFace --icon "${{ matrix.icon }}" --add-data "models${{ matrix.sep }}models" ${{ matrix.extra }} gui.py
+      # LICENSE 與第三方授權清單一併包進去（macOS 的 zip 只有 .app，只能放在 app 內）
+      - run: pyinstaller --noconfirm --windowed --noupx --name BlurFace --icon "${{ matrix.icon }}" --add-data "models${{ matrix.sep }}models" --add-data "LICENSE${{ matrix.sep }}." --add-data "THIRD_PARTY_NOTICES.md${{ matrix.sep }}." ${{ matrix.extra }} gui.py
 
       - name: Smoke test (macOS)
         if: runner.os == 'macOS'
@@ -154,9 +155,12 @@ jobs:
         if: runner.os == 'macOS'
         run: cd dist && ditto -c -k --keepParent BlurFace.app BlurFace-macos.zip
 
+      # 授權檔另外放一份在 exe 旁邊，使用者解壓後一眼看得到
       - name: Package (Windows)
         if: runner.os == 'Windows'
-        run: Compress-Archive -Path dist/BlurFace -DestinationPath dist/BlurFace-windows.zip
+        run: |
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md dist/BlurFace/
+          Compress-Archive -Path dist/BlurFace -DestinationPath dist/BlurFace-windows.zip
 
       - uses: actions/upload-artifact@v4
         with:
@@ -164,7 +168,15 @@ jobs:
           path: dist/*.zip
 
       # 推 v* tag 時，把打包檔直接掛上該 tag 的 GitHub Release（沒有就自動建立）
+      # 發行頁固定附上功能說明與政策連結（SignPath Foundation 要求下載頁要有功能描述與 Code signing policy 連結）
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/v')
         with:
           files: dist/*.zip
+          body: |
+            BlurFace is an offline AI face anonymizer for photos and videos (Windows, macOS). 離線 AI 人臉自動打碼工具，照片與影片全程在本機處理。
+
+            - [README／使用說明](https://github.com/${{ github.repository }}#readme)
+            - [Code signing policy](https://github.com/${{ github.repository }}#code-signing-policy)：簽章狀態與政策（whether this release is code signed）
+            - [Privacy policy](https://github.com/${{ github.repository }}#privacy-policy)
+            - [License and third-party notices](https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/THIRD_PARTY_NOTICES.md)

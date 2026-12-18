@@ -2,6 +2,8 @@
 
 自動偵測照片、影片中的人臉並打上馬賽克或高斯模糊。**全程在本機離線處理**，檔案不會上傳到任何地方，也不消耗任何 AI token。
 
+> **English summary.** BlurFace is a desktop app and command-line tool (Windows, macOS) that detects faces and heads in photos and videos and covers them with a mosaic or Gaussian blur. All processing runs offline on the local machine: media files are never uploaded. The rest of this README is in Traditional Chinese. See [License](#授權-license), [Code signing policy](#code-signing-policy) and [Privacy policy](#privacy-policy) at the end.
+
 人臉偵測預設使用 **SCRFD-10G**（InsightFace，WIDER FACE hard 集約 83% AP），對**側臉、小臉、遮擋臉**都有高召回率；另內建輕量的 YuNet 可選。
 
 進階遮蔽能力：
@@ -44,10 +46,11 @@ PyInstaller 無法跨平台編譯，macOS 版要在 Mac 上建、Windows 版要�
 
 打包版啟動後會在背景向 GitHub 查一次最新 Release（匿名 API，不送任何個人資料），有新版就在視窗頂端顯示提示列，可一鍵前往下載或「略過此版本」。離線或逾時會靜默略過。本機從原始碼執行時版本為 `dev`，不會檢查；打包版也可用 `--no-update-check` 參數或環境變數 `BLURFACE_NO_UPDATE_CHECK=1` 關閉。版本號由 CI 從 tag 寫進 `_version.py`，發版流程仍只需推 `v*` tag。
 
-未簽章 app 的注意事項：
+目前的發行檔尚未簽章（簽章申請進度見文末 [Code signing policy](#code-signing-policy)），開啟時的注意事項：
 
 - **macOS**：第一次開啟要對 app 右鍵 →「打開」，或執行 `xattr -cr BlurFace.app` 解除隔離
-- **Windows**：SmartScreen 會警告，點「其他資訊」→「仍要執行」
+- **Windows（SmartScreen）**：出現藍色的「Windows 已保護您的電腦」時，點「其他資訊」→「仍要執行」
+- **Windows 11（智慧型應用程式控制）**：若出現「智慧型應用程式控制已封鎖可能不安全的應用程式」，代表那台電腦開著 Smart App Control，未簽章的程式會被直接擋下、沒有「仍要執行」可選，Windows 也不提供單一程式的例外。在簽章版推出前，只能到「Windows 安全性 → 應用程式與瀏覽器控制 → 智慧型應用程式控制設定」把它關閉才能執行；關閉會降低整台電腦的防護，請自行評估
 
 ## 環境需求（開發模式）
 
@@ -185,3 +188,48 @@ curl -L -o models/face_detection_yunet_2023mar.onnx \
 - 嚴重模糊、極小的臉仍可能漏偵測。機敏內容建議開啟 `--head`（連背對鏡頭的頭都遮），並用 `--detector both --conf 0.3` 拉滿召回率，**發布前抽查輸出結果**。
 - 馬賽克 / 模糊在理論上有被還原的風險，對機敏內容可搭配較高 `--strength`。
 - 硬體編碼器（預設 `auto`）速度快，但同檔案大小下畫質略低於 libx264，且各家畫質參數不完全對齊；對畫質有要求可用 `--encoder software`。
+
+## 授權 License
+
+本專案自己撰寫的程式碼以 [MIT License](LICENSE) 釋出。
+
+`models/` 內的模型檔與發行包內含的第三方軟體**不在 MIT 授權範圍內**，各有自己的條款，完整清單見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。其中要特別留意：
+
+- `det_10g.onnx`（SCRFD，預設人臉偵測器）：InsightFace 註明預訓練模型**僅限非商業研究用途**
+- `crowdhuman_yolov5m.onnx`（頭部偵測）：權重發布者**未聲明授權**，訓練資料集 CrowdHuman 限非商業研究與教育用途
+- `face_detection_yunet_2023mar.onnx`（YuNet）：MIT。只用 `--detector yunet`、不開 `--head` 時，用到的模型全為開源授權
+
+商業使用前請自行確認上述模型的條款。
+
+The source code of this project is released under the [MIT License](LICENSE). The bundled model files and third-party software are **not** covered by it and keep their own terms. Two of the models are not open source. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Code signing policy
+
+> **Status:** release binaries are **not code signed yet**. An application to the SignPath Foundation open source program is being prepared; the policy below describes how signing will work once it is approved and enabled. This note will be updated when the first signed release is published.
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+- Only `BlurFace.exe` is submitted for signing. It is built from the source code in this repository by the GitHub Actions workflow [`.github/workflows/build.yml`](.github/workflows/build.yml) on GitHub-hosted runners, triggered by a `v*` tag.
+- Third-party binaries bundled in the release package are never signed with this certificate. They are shipped exactly as published by their upstream projects (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
+- Every signing request is approved manually before a release is published.
+
+Team roles:
+
+- Committers and reviewers: [freewifi-TW](https://github.com/freewifi-TW)
+- Approvers: [freewifi-TW](https://github.com/freewifi-TW)
+
+Changes proposed by anyone else (pull requests) are reviewed by a committer before they are merged.
+
+## Privacy policy
+
+BlurFace processes photos and videos entirely on the local machine. Media files, detection results and logs are never uploaded anywhere. Logs are written only to the local folder `%LOCALAPPDATA%\BlurFace\` (macOS: `~/BlurFace/`).
+
+The program makes exactly one network connection on its own:
+
+- **Update check.** Packaged builds send one anonymous HTTPS `GET` request to the GitHub API (`https://api.github.com/repos/freewifi-TW/blur-face/releases/latest`) at startup, to see whether a newer release exists. The request carries no user data and no identifier; besides what any HTTPS request reveals to the server (your IP address), it sends only a `User-Agent: BlurFace/<version>` header. GitHub handles the request under the [GitHub Privacy Statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement). To turn the check off, start the program with `--no-update-check` or set the environment variable `BLURFACE_NO_UPDATE_CHECK=1`. Builds run from source (version `dev`) never perform it.
+
+Apart from this update check, this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it (for example, clicking the download button in the update notice opens the release page in your browser).
+
+Third-party components: the bundled ONNX Runtime library has built-in telemetry that Microsoft enables by default in its official builds. Starting with v1.3.6, BlurFace turns it off before the library is loaded (`ORT_DISABLE_TELEMETRY=1`, followed by `disable_telemetry_events()`). Versions up to v1.3.5 did not turn it off; see the [ONNX Runtime privacy notice](https://github.com/microsoft/onnxruntime/blob/main/docs/Privacy.md) for what those builds may collect.
+
+隱私摘要：照片與影片全程只在本機處理，不會上傳。程式唯一會主動連網的是啟動時向 GitHub 查詢有無新版（匿名、不帶任何個人資料，可用 `--no-update-check` 或環境變數 `BLURFACE_NO_UPDATE_CHECK=1` 關閉）。v1.3.6 起另外關閉了內含 ONNX Runtime 函式庫的遙測功能。

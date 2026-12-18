@@ -306,3 +306,13 @@ def test_real_models_smoke_cpu():
     assert isinstance(dets, list) and all(isinstance(d, bf.Detection) for d in dets)
     assert det.detect(np.full((480, 640, 3), 120, np.uint8)) == []
     assert bf.device_label(det) == "CPU"
+
+
+def test_onnxruntime_telemetry_disabled():
+    """標榜全程離線：關閉遙測的環境變數要在 onnxruntime 載入前就設好，載入後再關掉遙測事件。"""
+    import os
+
+    assert os.environ.get("ORT_DISABLE_TELEMETRY") == "1"
+    ort = bf._import_ort()
+    assert hasattr(ort, "InferenceSession")
+    assert callable(getattr(ort, "disable_telemetry_events", None))
